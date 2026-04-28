@@ -2,9 +2,8 @@
 //
 // Usage:
 //   1. Install the "Playwright MCP Bridge" extension in Chrome and copy the token.
-//   2. Put the token into .mcp.json (PLAYWRIGHT_MCP_EXTENSION_TOKEN).
-//   3. npm install
-//   4. npm start
+//   2. npm install
+//   3. PLAYWRIGHT_MCP_EXTENSION_TOKEN=<token> npm start
 //
 // Expected: browser_navigate opens https://playwright.dev in the connected tab.
 // Actual (issue #1571): the tool call times out with
@@ -12,27 +11,26 @@
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { readFileSync } from 'node:fs';
 
-const config = JSON.parse(readFileSync(new URL('./.mcp.json', import.meta.url), 'utf8'));
-const server = config.mcpServers.playwright;
-
-if (!server.env?.PLAYWRIGHT_MCP_EXTENSION_TOKEN
-    || server.env.PLAYWRIGHT_MCP_EXTENSION_TOKEN.startsWith('REPLACE_')) {
-  console.error('Set PLAYWRIGHT_MCP_EXTENSION_TOKEN in .mcp.json to the token shown by the Playwright MCP Bridge extension.');
+const token = process.env.PLAYWRIGHT_MCP_EXTENSION_TOKEN;
+if (!token) {
+  console.error('Set PLAYWRIGHT_MCP_EXTENSION_TOKEN to the token shown by the Playwright MCP Bridge extension.');
   process.exit(1);
 }
 
+const command = 'npx';
+const args = ['-y', '@playwright/mcp@latest', '--extension'];
+
 const transport = new StdioClientTransport({
-  command: server.command,
-  args: server.args,
-  env: { ...process.env, ...server.env },
+  command,
+  args,
+  env: { ...process.env, PLAYWRIGHT_MCP_EXTENSION_TOKEN: token },
   stderr: 'inherit',
 });
 
 const client = new Client({ name: 'repro-1571', version: '0.0.0' });
 
-console.log(`Spawning: ${server.command} ${server.args.join(' ')}`);
+console.log(`Spawning: ${command} ${args.join(' ')}`);
 await client.connect(transport);
 
 const { tools } = await client.listTools();
